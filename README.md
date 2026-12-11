@@ -214,17 +214,3 @@ quiz-gen/
 ## License
 
 MIT — free to use, modify, distribute.
-
----
-
-## Interview Talking Points
-
-- **Problem**: "Content creation is the #1 bottleneck for course platforms — SMEs spend hours writing assessments."
-- **Solution**: "LLM + structured output (Instructor/Pydantic) → valid JSON in 2s, type-safe, retryable."
-- **Why fcc-server**: "Local proxy gives Anthropic models without API keys/credits — offline demos, cost-controlled automation."
-- **Quality**: "Prompt enforces Bloom's taxonomy, plausible distractors, explanations. Next: auto-distractor scoring + human-in-loop review."
-- **Scale**: "gpt-4o-mini ≈ $0.001/quiz. fcc-server = zero marginal cost. Caches learning objectives for reuse."
-
----
-
-Built for **xdimensio.com** AI/ML Intern Interview · 2024
