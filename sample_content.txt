@@ -1,0 +1,34 @@
+# Introduction to Gradient Descent
+
+Gradient descent is an optimization algorithm used to minimize a function by iteratively moving in the direction of steepest descent as defined by the negative of the gradient. In machine learning, we use gradient descent to update the parameters of our model.
+
+## Key Concepts
+
+**Learning Rate (α):** Controls how big a step we take downhill each iteration. Too large → overshoot the minimum. Too small → takes forever to converge.
+
+**Batch Gradient Descent:** Uses the entire dataset to compute the gradient at each step. Stable but slow for large datasets.
+
+**Stochastic Gradient Descent (SGD):** Uses a single random sample per iteration. Noisy but fast; can escape local minima.
+
+**Mini-batch Gradient Descent:** Compromise — uses a small batch (32, 64, 128 samples). Most common in practice.
+
+## The Update Rule
+
+θ = θ - α * ∇J(θ)
+
+Where:
+- θ = parameters (weights)
+- α = learning rate
+- ∇J(θ) = gradient of the cost function w.r.t. parameters
+
+## Common Pitfalls
+
+1. **Vanishing gradients** in deep networks — gradients become too small for early layers to learn
+2. **Exploding gradients** — gradients become too large, causing unstable updates
+3. **Local minima / saddle points** — SGD's noise helps escape these
+4. **Learning rate scheduling** — decay α over time for better convergence
+
+## Variants
+
+- **Momentum:** Adds fraction of previous update to current (accelerates in consistent directions)
+- **Adam:** Adaptive learning rates per parameter (combines momentum + RMSprop) — default choice for most DL

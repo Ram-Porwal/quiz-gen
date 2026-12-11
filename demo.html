@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto-Quiz Generator</title>
+<style>
+:root { --bg:#0b0f14; --fg:#e8eef4; --muted:#7a8a9a; --acc:#22d3ee; --acc2:#a855f7; --card:#111820; --border:#1e2a38; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); min-height:100vh; display:flex; flex-direction:column; }
+header { padding:1.5rem 2rem; border-bottom:1px solid var(--border); background:linear-gradient(180deg,rgba(34,211,238,0.08),transparent); }
+header h1 { margin:0; font-size:1.5rem; font-weight:700; background:linear-gradient(90deg,var(--acc),var(--acc2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+main { flex:1; padding:2rem; max-width:900px; width:100%; margin:0 auto; }
+.section { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.5rem; margin-bottom:1.5rem; }
+label { display:block; font-weight:600; margin-bottom:.5rem; color:var(--muted); font-size:.9rem; }
+textarea, input, select { width:100%; background:#081018; border:1px solid var(--border); color:var(--fg); border-radius:8px; padding:.75rem; font-family:inherit; font-size:.95rem; }
+textarea { min-height:200px; resize:vertical; }
+.row { display:flex; gap:1rem; flex-wrap:wrap; }
+.row > * { flex:1; min-width:140px; }
+button.primary { background:linear-gradient(90deg,var(--acc),var(--acc2)); border:none; color:#051018; font-weight:700; padding:.85rem 1.5rem; border-radius:8px; cursor:pointer; font-size:1rem; transition:opacity .2s,transform .1s; }
+button.primary:hover { opacity:.9; }
+button.primary:active { transform:scale(.98); }
+button.primary:disabled { opacity:.5; cursor:not-allowed; }
+button.secondary { background:transparent; border:1px solid var(--border); color:var(--fg); font-weight:600; padding:.7rem 1.25rem; border-radius:8px; cursor:pointer; font-size:.95rem; transition:background .2s,border-color .2s; }
+button.secondary:hover { background:#081018; border-color:var(--acc); }
+button.secondary:disabled { opacity:.5; cursor:not-allowed; }
+.spinner { display:inline-block; width:1em; height:1em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; margin-right:.5rem; vertical-align:-.15em; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.output { display:none; }
+.output.show { display:block; animation:fadeIn .3s ease; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+.q-card { background:#081018; border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-top:1rem; }
+.q-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.75rem; font-size:.85rem; }
+.badge { padding:.2rem .5rem; border-radius:999px; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.badge-easy { background:#14532d; color:#86efac; }
+.badge-medium { background:#78350f; color:#fde68a; }
+.badge-hard { background:#7f1d1d; color:#fca5a5; }
+.badge-bloom { background:#1e1b4b; color:#c4b5fd; }
+.q-question { font-size:1.05rem; font-weight:500; margin-bottom:1rem; line-height:1.5; }
+.q-options { display:grid; gap:.5rem; margin-bottom:1rem; }
+.q-option { padding:.75rem 1rem; background:#0b0f14; border:1px solid var(--border); border-radius:8px; cursor:pointer; transition:border-color .2s,background .2s; position:relative; }
+.q-option:hover { border-color:var(--acc); }
+.q-option.selected { border-color:var(--acc); background:rgba(34,211,238,0.1); }
+.q-option.correct { border-color:var(--ok); background:rgba(34,197,94,0.15); }
+.q-option.incorrect { border-color:var(--err); background:rgba(239,68,68,0.15); }
+.q-option.disabled { cursor:not-allowed; opacity:.6; }
+.q-explanation { display:none; padding:.75rem; background:#0b0f14; border:1px solid var(--border); border-radius:8px; font-size:.9rem; line-height:1.6; color:var(--muted); animation:fadeIn .3s ease; }
+.q-explanation.show { display:block; }
+.q-explanation strong { color:var(--fg); }
+.q-actions { display:flex; gap:.75rem; margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--border); }
+.score-bar { display:flex; align-items:center; gap:1rem; margin-bottom:1rem; padding:1rem; background:#081018; border:1px solid var(--border); border-radius:8px; }
+.score-bar .score-text { font-weight:600; font-size:1.1rem; }
+.score-bar .score-fill { flex:1; height:8px; background:#1e2a38; border-radius:4px; overflow:hidden; }
+.score-bar .score-bar-inner { height:100%; background:linear-gradient(90deg,var(--acc),var(--acc2)); border-radius:4px; transition:width .3s ease; width:0%; }
+.stats { display:flex; gap:1.5rem; margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border); font-size:.85rem; color:var(--muted); }
+.stats strong { color:var(--fg); }
+footer { padding:1.5rem 2rem; text-align:center; color:var(--muted); font-size:.85rem; border-top:1px solid var(--border); }
+@media (max-width:600px) { main { padding:1rem; } header { padding:1rem; } }
+</style>
+</head>
+<body>
+<header><h1>Auto-Quiz Generator</h1></header>
+<main>
+  <div class="section">
+    <label>Course Content (paste text, transcript, or chapter)</label>
+    <textarea id="content" placeholder="Paste your course material here…"></textarea>
+    <div class="row" style="margin-top:1rem;">
+      <div>
+        <label>Topic / Module Name</label>
+        <input id="topic" value="Course Module" placeholder="e.g., Introduction to Neural Networks">
+      </div>
+      <div>
+        <label>Number of Questions</label>
+        <input id="nQuestions" type="number" value="5" min="1" max="15">
+      </div>
+    </div>
+    <button class="primary" id="generateBtn" style="margin-top:1rem; width:100%;">
+      <span id="btnText">Generate Quiz</span>
+    </button>
+  </div>
+
+  <div class="section output" id="output">
+    <div class="q-header">
+      <span><strong id="quizTopic"></strong></span>
+      <span id="modelUsed" class="badge badge-bloom"></span>
+    </div>
+    <div class="score-bar" id="scoreBar" style="display:none;">
+      <span class="score-text">Score: <strong id="scoreCurrent">0</strong> / <strong id="scoreTotal">0</strong></span>
+      <div class="score-fill"><div class="score-bar-inner" id="scoreProgress"></div></div>
+      <span class="score-text" id="scorePercent">0%</span>
+    </div>
+    <div id="questions"></div>
+    <div class="stats">
+      <span>Questions: <strong id="statQ"></strong></span>
+      <span>Model: <strong id="statModel"></strong></span>
+    </div>
+  </div>
+</main>
+<footer>Built for xdimensio.com interview · Auto-Quiz Generator · LLM + Structured Output + FastAPI</footer>
+
+<script>
+const btn = document.getElementById('generateBtn');
+const btnText = document.getElementById('btnText');
+const output = document.getElementById('output');
+const questionsEl = document.getElementById('questions');
+const scoreBar = document.getElementById('scoreBar');
+const scoreCurrent = document.getElementById('scoreCurrent');
+const scoreTotal = document.getElementById('scoreTotal');
+const scoreProgress = document.getElementById('scoreProgress');
+const scorePercent = document.getElementById('scorePercent');
+
+let quizData = null;
+let answeredCount = 0;
+let correctCount = 0;
+
+btn.addEventListener('click', async () => {
+  const content = document.getElementById('content').value.trim();
+  const topic = document.getElementById('topic').value.trim() || 'Course Module';
+  const n = parseInt(document.getElementById('nQuestions').value) || 5;
+
+  if (!content) { alert('Please paste some course content first.'); return; }
+
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span>Generating…';
+  output.classList.remove('show');
+  scoreBar.style.display = 'none';
+  questionsEl.innerHTML = '';
+  answeredCount = 0;
+  correctCount = 0;
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, n_questions: n, topic })
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || 'Request failed');
+    const data = await res.json();
+    renderQuiz(data.quiz, data.model_used);
+  } catch (e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Generate Quiz';
+  }
+});
+
+function renderQuiz(quiz, model) {
+  quizData = quiz;
+  document.getElementById('quizTopic').textContent = quiz.topic;
+  document.getElementById('modelUsed').textContent = model;
+  document.getElementById('statQ').textContent = quiz.questions.length;
+  document.getElementById('statModel').textContent = model;
+  scoreTotal.textContent = quiz.questions.length;
+  scoreCurrent.textContent = '0';
+  scoreProgress.style.width = '0%';
+  scorePercent.textContent = '0%';
+  scoreBar.style.display = 'flex';
+
+  questionsEl.innerHTML = quiz.questions.map((q, i) => `
+    <div class="q-card" data-qidx="${i}">
+      <div class="q-header">
+        <span>Question ${i+1}</span>
+        <span>
+          <span class="badge badge-${q.difficulty}">${q.difficulty}</span>
+          <span class="badge badge-bloom">${q.bloom_level}</span>
+        </span>
+      </div>
+      <div class="q-question">${escapeHtml(q.question)}</div>
+      <div class="q-options" data-qidx="${i}">
+        ${q.options.map((opt, j) => `
+          <div class="q-option" data-qidx="${i}" data-oidx="${j}">${escapeHtml(opt)}</div>
+        `).join('')}
+      </div>
+      <div class="q-actions">
+        <button class="primary" onclick="checkAnswer(${i})" id="checkBtn-${i}">Check Answer</button>
+        <button class="secondary" onclick="showExplanation(${i})" id="explainBtn-${i}" style="display:none;">Show Explanation</button>
+      </div>
+      <div class="q-explanation" id="explanation-${i}"><strong>Explanation:</strong> ${escapeHtml(q.explanation)}</div>
+    </div>
+  `).join('');
+
+  // Attach click handlers for option selection
+  document.querySelectorAll('.q-option').forEach(el => {
+    el.addEventListener('click', () => selectOption(el));
+  });
+
+  output.classList.add('show');
+  output.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function selectOption(el) {
+  const qidx = parseInt(el.dataset.qidx);
+  const oidx = parseInt(el.dataset.oidx);
+  const optionsContainer = el.closest('.q-options');
+
+  // Clear previous selection in this question
+  optionsContainer.querySelectorAll('.q-option').forEach(opt => {
+    opt.classList.remove('selected');
+  });
+
+  // Mark this one as selected
+  el.classList.add('selected');
+
+  // Enable check button
+  const checkBtn = document.getElementById(`checkBtn-${qidx}`);
+  if (checkBtn) checkBtn.disabled = false;
+}
+
+function checkAnswer(qidx) {
+  if (!quizData) return;
+
+  const question = quizData.questions[qidx];
+  const optionsContainer = document.querySelector(`.q-options[data-qidx="${qidx}"]`);
+  const selectedEl = optionsContainer.querySelector('.q-option.selected');
+
+  if (!selectedEl) {
+    alert('Please select an answer first.');
+    return;
+  }
+
+  const selectedIdx = parseInt(selectedEl.dataset.oidx);
+  const isCorrect = selectedIdx === question.correct_index;
+
+  // Disable all options
+  optionsContainer.querySelectorAll('.q-option').forEach(opt => {
+    opt.classList.add('disabled');
+    opt.onclick = null;
+  });
+
+  // Show correct/incorrect
+  if (isCorrect) {
+    selectedEl.classList.remove('selected');
+    selectedEl.classList.add('correct');
+    correctCount++;
+  } else {
+    selectedEl.classList.remove('selected');
+    selectedEl.classList.add('incorrect');
+    // Also show the correct answer
+    const correctEl = optionsContainer.querySelector(`.q-option[data-oidx="${question.correct_index}"]`);
+    if (correctEl) correctEl.classList.add('correct');
+  }
+
+  // Update score
+  answeredCount++;
+  scoreCurrent.textContent = correctCount;
+  const percent = Math.round((correctCount / quizData.questions.length) * 100);
+  scoreProgress.style.width = `${percent}%`;
+  scorePercent.textContent = `${percent}%`;
+
+  // Show explanation button
+  const checkBtn = document.getElementById(`checkBtn-${qidx}`);
+  const explainBtn = document.getElementById(`explainBtn-${qidx}`);
+  if (checkBtn) checkBtn.style.display = 'none';
+  if (explainBtn) explainBtn.style.display = 'inline-block';
+
+  // If all answered, show final message
+  if (answeredCount === quizData.questions.length) {
+    setTimeout(() => {
+      const msg = percent >= 80 ? 'Excellent!' : percent >= 60 ? 'Good job!' : 'Keep studying!';
+      alert(`Quiz complete! ${msg} Final score: ${correctCount}/${quizData.questions.length} (${percent}%)`);
+    }, 300);
+  }
+}
+
+function showExplanation(qidx) {
+  const explanationEl = document.getElementById(`explanation-${qidx}`);
+  if (explanationEl) {
+    explanationEl.classList.toggle('show');
+    const btn = document.getElementById(`explainBtn-${qidx}`);
+    if (btn) btn.textContent = explanationEl.classList.contains('show') ? 'Hide Explanation' : 'Show Explanation';
+  }
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+</body>
+</html>
